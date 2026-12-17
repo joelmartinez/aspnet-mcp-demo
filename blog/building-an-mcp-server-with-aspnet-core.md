@@ -1,23 +1,16 @@
 ---
-title: "Building an MCP Server with ASP.NET Core"
-description: "A small, complete Model Context Protocol server on .NET 10: Streamable HTTP, bearer auth in front of the endpoint, tools over real data, and a client to prove it works."
-published: false
-status: draft — do not publish without review
+title: "Building an MCP Server with ASP.NET Core and .NET 10"
+description: "Build an MCP server with ASP.NET Core and .NET 10 using Streamable HTTP, OAuth 2.1 with PKCE, and tools that share data with an HTTP API."
+published: true
 ---
 
-# Building an MCP Server with ASP.NET Core
+# Building an MCP Server with ASP.NET Core and .NET 10
 
-> **Draft status:** unpublished. This article accompanies the sample repo
-> [aspnet-mcp-demo](https://github.com/joelmartinez/aspnet-mcp-demo); it goes
-> live only after a human review pass.
+I wanted to see what it takes to let an AI client use the same data as a regular HTTP client. I built a [small MCP server](https://github.com/joelmartinez/aspnet-mcp-demo) with ASP.NET Core on .NET 10. The part I wanted to get right was not the `echo` tool. It was making sure a tool knew whose data it was allowed to read or change.
 
-Every team with an API is about to be asked the same question: "can my agent use it?" The Model Context Protocol (MCP) is the emerging answer — a standard way for AI clients to discover and call tools that you host. The good news for .NET developers is that you do not need a new stack to offer it. An MCP server can be an ordinary ASP.NET Core application, with the protocol as one more endpoint on the app you already know how to build, secure, and deploy.
+## The MCP endpoint
 
-I put together a small sample that shows the whole shape: an ASP.NET Core app on .NET 10 that serves MCP over Streamable HTTP, puts authentication in front of it, exposes a handful of tools over some sample data, and — because a protocol you cannot test is just a rumor — ships a real MCP client and a verification script that prove the round trip works.
-
-## The whole server is embarrassingly small
-
-With the official MCP C# SDK, standing up the endpoint is a few lines:
+I used the official MCP C# SDK to discover tools from the server assembly and serve them over Streamable HTTP:
 
 ```csharp
 builder.Services
@@ -25,35 +18,40 @@ builder.Services
     .WithHttpTransport()
     .WithToolsFromAssembly();
 
+// After setting up ASP.NET Core authentication and authorization:
 app.MapMcp("/mcp").RequireAuthorization();
 ```
 
-A tool is just a method with attributes:
+The demo has twelve tools. Four echo text, do arithmetic, or report the time. Two read a sample catalog, two work with a notebook, and four read or update an artifact. An MCP client can list the tools at runtime and see their descriptions and parameter schemas. It does not need to know my HTTP routes.
 
-```csharp
-[McpServerTool, Description("Searches the sample product catalog by name, category, or description text.")]
-public static IEnumerable<CatalogItem> SearchCatalog(string query) =>
-    Catalog.Search(query);
+## OAuth discovery and scopes
+
+Without a credential, `/mcp` returns `401`. The `WWW-Authenticate` header points to the RFC 9728 protected resource metadata. That document tells the client which authorization server to use. The client can then fetch the RFC 8414 metadata to find the authorization and token endpoints.
+
+The demo handles both sides of OAuth 2.1 so I can run it on localhost. The client sends an S256 PKCE challenge, and the user signs in and approves the requested scopes. The client sends its PKCE verifier when it trades the single-use authorization code for a JWT. The token lasts ten minutes and carries the user's identity and granted scopes.
+
+`read` lets callers read the catalog, notebook, and artifact. `artifacts` lets them add notes and update the artifact. The HTTP routes use ASP.NET Core authorization policies. The MCP route requires a signed-in caller, and the tools check the scope for each operation. For machine calls, there's also an optional static bearer key. The local demo key has both scopes and its own user, `local-demo`.
+
+## The notebook and the shared artifact
+
+I give each user a notebook with two starter notes and one document that can change over time. I call that document a living artifact. It has a summary, a status, a list of entries, and a version number. The server takes the user identity from the credential, not from a tool argument.
+
+Try calling `append_artifact_entry` over MCP and then reading `GET /api/artifact` with the same credential. The new entry is there because both use the same store. Change the status with `PUT /api/artifact` and call `get_artifact` to see the change in the other direction. Sign in as a different user and you get a different document.
+
+## Running and checking the demo
+
+From the repo root, with the .NET 10 SDK installed, start the server in one terminal and run the sample client in another:
+
+```bash
+# Terminal 1
+dotnet run --project src/McpDemo.Server
+
+# Terminal 2
+dotnet run --project src/McpDemo.Client
 ```
 
-The SDK generates the tool schema from the method signature and the descriptions. A client connecting to `/mcp` can list the tools, read what each one does and what it takes, and call them — no codegen, no client library written against my API specifically.
+The sample client uses the local demo key to connect to `http://localhost:5000/mcp`. I included [settings and instructions for Claude Code, Codex, Copilot CLI, VS Code, and the MCP Inspector](https://github.com/joelmartinez/aspnet-mcp-demo/tree/main/clients).
 
-## Authentication sits in front of MCP, not inside it
+Run `scripts/verify-mcp.sh` for the end-to-end check. It walks through OAuth login, consent, and the PKCE exchange. It checks that Bob cannot see an entry Alice added and that a token with only `read` can fetch the artifact but gets `403` when it tries to update it over HTTP.
 
-This is the design point I care most about, because it is the one people get tangled up in. The MCP endpoint does not need its own login system, its own users, or its own sessions. It is a route on your web app, and it should ride the same authentication as everything else on that app.
-
-In the sample, that is a bearer API key validated by a small `AuthenticationHandler`, with `.RequireAuthorization()` on the MCP route doing the enforcement. Requests without a valid key get a `401` before the protocol ever sees them. Each key carries a name that lands on the request principal, so tool calls can be attributed in logs.
-
-For a production, user-facing server, you would swap the key handler for JWT bearer validation against your identity provider — MCP's authorization story is OAuth 2.1, with the server acting as a resource server that checks token audience and scopes. The important part is what does *not* change in that swap: the tools, the transport, and the data layer are untouched. Auth is a door you put in front of the endpoint, and you already own a door.
-
-## Same data, two doors
-
-To make the contrast concrete, the sample serves its little product catalog twice: as MCP tools (`search_catalog`, `get_catalog_item`) and as a plain HTTP API (`GET /api/catalog`), both reading from the same in-memory source. The data is identical; the contract is not. The HTTP API is a fixed set of endpoints a developer codes against. The MCP endpoint lets a client discover the operations, their descriptions, and their parameter schemas at runtime and hand them to a model. That discovery step is the entire difference, and it is why "just add MCP" is a smaller project than most teams expect: the service underneath is the one you already have.
-
-## Prove it like you mean it
-
-Samples rot when nobody runs them, so the repo verifies itself. `scripts/verify-mcp.sh` builds the solution, starts the server, and checks five things: `/health` answers anonymously; `/mcp` rejects a keyless request with `401`; `/api/catalog` does the same; a real MCP client connects with the key, lists all eight tools, and calls several of them; and the HTTP API answers with the key. CI runs the build and that same script on every push, so the README's claims stay true or the build goes red.
-
-## Try it
-
-The repo is [github.com/joelmartinez/aspnet-mcp-demo](https://github.com/joelmartinez/aspnet-mcp-demo). Clone it, run the server, run the client, then point a real MCP client at it — configs for Claude Code, VS Code, and the MCP Inspector are in the `clients/` folder. Once the shape clicks, replacing the sample catalog with your own service's data is the whole job.
+I would keep the tools and the data access in a real app, but not the demo login or the in-memory stores. I'd use a real identity provider, HTTPS, and a database. The useful bit to keep is that the MCP tools and HTTP routes work on the same data under the same permissions.
