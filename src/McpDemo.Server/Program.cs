@@ -1,7 +1,7 @@
 using McpDemo.Server.Auth;
 using McpDemo.Server.Data;
-using McpDemo.Server.Tools;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,9 +44,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<AuthorizationCodeStore>();
 builder.Services.AddSingleton<DemoTokenService>();
-builder.Services.AddSingleton<NotebookStore>();
-builder.Services.AddSingleton<ArtifactStore>();
-builder.Services.AddScoped<ToolContext>();
+builder.Services.AddSingleton<CaseStore>();
 
 // --- MCP server ------------------------------------------------------------
 // Streamable HTTP transport; tools are discovered from this assembly.
@@ -67,50 +65,33 @@ app.MapDemoOAuth();
 // Health is anonymous so load balancers and the verify script can poll it.
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-app.MapGet("/", () => Results.Ok(new
-{
-    name = "aspnet-mcp-demo",
-    description = "A small Model Context Protocol server built with ASP.NET Core on .NET 10.",
-    mcpEndpoint = "/mcp (Streamable HTTP, OAuth 2.1 access token or static bearer key required)",
-    protectedResourceMetadata = "/.well-known/oauth-protected-resource",
-    authorizationServerMetadata = "/.well-known/oauth-authorization-server",
-    httpApi = "/api/catalog and /api/artifact (same data as the MCP tools, same auth)",
-}));
+app.MapGet("/", (IOptions<DemoAuthOptions> auth) =>
+    Results.Content(LandingPage.Render($"{auth.Value.Issuer}/mcp"), "text/html; charset=utf-8"));
 
-// The same catalog the MCP tools serve, exposed as a plain HTTP API so the
-// two surfaces can be compared side by side.
-app.MapGet("/api/catalog", (string? q) =>
-        Results.Ok(q is null ? Catalog.Items : Catalog.Search(q)))
+app.MapGet("/api/cases/{caseId}/investigation", (HttpContext ctx, CaseStore cases, string caseId) =>
+        cases.Find(ScopeChecks.UserName(ctx.User), caseId) is { } supportCase
+            ? Results.Ok(supportCase.Investigation) : Results.NotFound())
     .RequireAuthorization("read");
 
-app.MapGet("/api/catalog/{id:int}", (int id) =>
-        Catalog.Find(id) is { } item ? Results.Ok(item) : Results.NotFound())
-    .RequireAuthorization("read");
-
-// The same living artifact the MCP artifact tools operate on, over plain
-// HTTP: query it with a read-scope token, update it with an artifacts-scope
-// token, and either surface sees the other's changes immediately.
-app.MapGet("/api/artifact", (HttpContext ctx, ArtifactStore artifacts) =>
-        Results.Ok(artifacts.Get(ScopeChecks.UserName(ctx.User))))
-    .RequireAuthorization("read");
-
-app.MapPut("/api/artifact", (HttpContext ctx, ArtifactStore artifacts, ArtifactUpdate update) =>
+app.MapPost("/api/cases/{caseId}/investigation/findings", (HttpContext ctx, CaseStore cases, string caseId, FindingInput input) =>
     {
-        ArtifactView view = artifacts.Get(ScopeChecks.UserName(ctx.User));
-        if (update.Summary is not null)
+        if (cases.Find(ScopeChecks.UserName(ctx.User), caseId) is not { } supportCase)
         {
-            view = artifacts.SetSummary(ScopeChecks.UserName(ctx.User), update.Summary);
+            return Results.NotFound();
         }
-        if (update.Status is not null)
+        try
         {
-            view = artifacts.SetStatus(ScopeChecks.UserName(ctx.User), update.Status);
+            return Results.Ok(supportCase.AppendFinding(input.Text));
         }
-        return Results.Ok(view);
+        catch (ArgumentException ex)
+        {
+            return Results.Problem(ex.Message, statusCode: 400);
+        }
+        catch (InvestigationConflict ex)
+        {
+            return Results.Problem(ex.Message, statusCode: 409);
+        }
     })
-    .RequireAuthorization("artifacts");
-
-app.MapPost("/api/artifact/entries", (HttpContext ctx, ArtifactStore artifacts, ArtifactEntryInput input) =>
-        Results.Ok(artifacts.Append(ScopeChecks.UserName(ctx.User), input.Text)))
     .RequireAuthorization("artifacts");
 
 // --- MCP endpoint -----------------------------------------------------------
@@ -118,8 +99,4 @@ app.MapMcp("/mcp").RequireAuthorization();
 
 app.Run();
 
-/// <summary>Body for PUT /api/artifact; either field may be omitted.</summary>
-public sealed record ArtifactUpdate(string? Summary, string? Status);
-
-/// <summary>Body for POST /api/artifact/entries.</summary>
-public sealed record ArtifactEntryInput(string Text);
+public sealed record FindingInput(string? Text);

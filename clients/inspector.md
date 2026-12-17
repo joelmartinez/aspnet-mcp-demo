@@ -15,6 +15,6 @@ In the Inspector UI:
 3. **Authentication → Bearer Token:** `demo-key-change-me` (the static demo key)
 4. Click **Connect**, then **Tools → List Tools**.
 
-Try `echo` first, then `search_catalog` with `kitchen`, then the artifact tools: `get_artifact`, `append_artifact_entry`, `get_artifact` again to see the entry land.
+Call `get_case` without arguments to discover the assigned case ID. Use it to search the timeline and knowledge base and read a relevant article. Record evidence with `append_finding`, set the assessment with `set_investigation_summary`, and call `complete_investigation`. Call `get_case` again to see the completed file. Compare it to `GET /api/cases/{caseId}/investigation` with the same bearer key.
 
-Leave the bearer token out and reconnect to watch the server answer `401` with a `WWW-Authenticate: Bearer resource_metadata="..."` challenge — that pointer is how OAuth-capable clients discover the authorization server. To walk the OAuth flow by hand, follow the steps in the README's Authentication section (demo login: alice / bob, password `demo`).
+Leave the bearer token out and reconnect to see how OAuth discovery starts with a `401` and the `WWW-Authenticate: Bearer resource_metadata="..."` challenge. See [the README](../README.md#authentication-and-verification) for the OAuth flow and the automated verifier.

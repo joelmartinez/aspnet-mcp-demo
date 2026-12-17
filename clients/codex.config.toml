@@ -1,8 +1,5 @@
-# Codex (OpenAI) — merge into ~/.codex/config.toml
-# Static-key path: Codex sends the bearer key on every request.
-# OAuth path: omit the header; on the server's 401 challenge Codex follows
-# the resource_metadata pointer and runs the authorization-code + PKCE flow
-# against the demo login (alice / bob, password: demo).
-[mcp_servers.aspnet-mcp-demo]
+# Merge into ~/.codex/config.toml, then run: codex mcp login support-case-demo
+[mcp_servers.support-case-demo]
 url = "http://localhost:5000/mcp"
-bearer_token_env_var = "ASPNET_MCP_DEMO_KEY" # set to: demo-key-change-me
+# Optional static-key alternative: set ASPNET_MCP_DEMO_KEY to demo-key-change-me.
+# bearer_token_env_var = "ASPNET_MCP_DEMO_KEY"

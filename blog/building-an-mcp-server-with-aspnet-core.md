@@ -22,7 +22,7 @@ builder.Services
 app.MapMcp("/mcp").RequireAuthorization();
 ```
 
-The demo has twelve tools. Four echo text, do arithmetic, or report the time. Two read a sample catalog, two work with a notebook, and four read or update an artifact. An MCP client can list the tools at runtime and see their descriptions and parameter schemas. It does not need to know my HTTP routes.
+The demo has seven tools. Four read a support case, search its timeline and knowledge base, or fetch a specific knowledge article. Three build an investigation file by appending findings, setting the current assessment, and completing the investigation. An MCP client can list the tools at runtime and see their descriptions and parameter schemas. It does not need to know my HTTP routes.
 
 ## OAuth discovery and scopes
 
@@ -30,28 +30,24 @@ Without a credential, `/mcp` returns `401`. The `WWW-Authenticate` header points
 
 The demo handles both sides of OAuth 2.1 so I can run it on localhost. The client sends an S256 PKCE challenge, and the user signs in and approves the requested scopes. The client sends its PKCE verifier when it trades the single-use authorization code for a JWT. The token lasts ten minutes and carries the user's identity and granted scopes.
 
-`read` lets callers read the catalog, notebook, and artifact. `artifacts` lets them add notes and update the artifact. The HTTP routes use ASP.NET Core authorization policies. The MCP route requires a signed-in caller, and the tools check the scope for each operation. For machine calls, there's also an optional static bearer key. The local demo key has both scopes and its own user, `local-demo`.
+`read` lets callers read the case, timeline, articles, and investigation file. `artifacts` lets them update the investigation. The HTTP routes use ASP.NET Core authorization policies. The MCP route requires a signed-in caller, and the tools check the scope for each operation. For machine calls, there's also an optional static bearer key. The local demo key has both scopes and its own user, `local-demo`.
 
-## The notebook and the shared artifact
+## The shared investigation file
 
-I give each user a notebook with two starter notes and one document that can change over time. I call that document a living artifact. It has a summary, a status, a list of entries, and a version number. The server takes the user identity from the credential, not from a tool argument.
+Each user starts with a fictional support case and evidence to review. The case has an open investigation file with room for findings and a current assessment. The server takes the user identity from the credential, not from a tool argument.
 
-Try calling `append_artifact_entry` over MCP and then reading `GET /api/artifact` with the same credential. The new entry is there because both use the same store. Change the status with `PUT /api/artifact` and call `get_artifact` to see the change in the other direction. Sign in as a different user and you get a different document.
+Try calling `append_finding` over MCP and then reading `GET /api/cases/{caseId}/investigation` with the same credential. Add another finding using `POST /api/cases/{caseId}/investigation/findings` and call `get_case` to see the change in the other direction. Sign in as a different user and you get a different case and investigation file.
 
 ## Running and checking the demo
 
-From the repo root, with the .NET 10 SDK installed, start the server in one terminal and run the sample client in another:
+From the repo root, with the .NET 10 SDK installed, start the server:
 
 ```bash
-# Terminal 1
 dotnet run --project src/McpDemo.Server
-
-# Terminal 2
-dotnet run --project src/McpDemo.Client
 ```
 
-The sample client uses the local demo key to connect to `http://localhost:5000/mcp`. I included [settings and instructions for Claude Code, Codex, Copilot CLI, VS Code, and the MCP Inspector](https://github.com/joelmartinez/aspnet-mcp-demo/tree/main/clients).
+Open `http://localhost:5000/` and copy the landing page's agent prompt into your client. The repository includes [settings and instructions for Claude Code, Codex, Copilot CLI, VS Code, and the MCP Inspector](https://github.com/joelmartinez/aspnet-mcp-demo/tree/main/clients).
 
-Run `scripts/verify-mcp.sh` for the end-to-end check. It walks through OAuth login, consent, and the PKCE exchange. It checks that Bob cannot see an entry Alice added and that a token with only `read` can fetch the artifact but gets `403` when it tries to update it over HTTP.
+Run `pwsh -NoProfile -File scripts/verify-mcp.ps1` for the end-to-end check. The PowerShell script walks through OAuth login, consent, and the PKCE exchange, then drives the console verification harness. It checks that Bob cannot access Alice's case and that a token with only `read` can fetch the investigation but gets `403` when it tries to update it over HTTP.
 
 I would keep the tools and the data access in a real app, but not the demo login or the in-memory stores. I'd use a real identity provider, HTTPS, and a database. The useful bit to keep is that the MCP tools and HTTP routes work on the same data under the same permissions.

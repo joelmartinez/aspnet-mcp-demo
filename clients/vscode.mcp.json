@@ -1,1 +1,8 @@
-{"servers":{"aspnet-mcp-demo":{"headers":{"Authorization":"Bearer demo-key-change-me"},"type":"http","url":"http://localhost:5000/mcp"}}}
+{
+  "servers": {
+    "support-case-demo": {
+      "type": "http",
+      "url": "http://localhost:5000/mcp"
+    }
+  }
+}
