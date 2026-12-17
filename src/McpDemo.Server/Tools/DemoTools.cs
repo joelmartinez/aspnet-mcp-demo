@@ -1,9 +1,33 @@
-using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Security.Claims;
+using McpDemo.Server.Auth;
 using McpDemo.Server.Data;
 using ModelContextProtocol.Server;
 
 namespace McpDemo.Server.Tools;
+
+/// <summary>
+/// Access to the calling user, resolved from the bearer credential (OAuth JWT
+/// or static key) by the authentication handler. Tools that touch user data
+/// key everything by this name and check scopes here, because the MCP
+/// endpoint itself only requires an authenticated caller.
+/// </summary>
+public sealed class ToolContext(IHttpContextAccessor http)
+{
+    public string User => ScopeChecks.UserName(http.HttpContext?.User
+        ?? throw new InvalidOperationException("No authenticated caller."));
+
+    public void RequireScope(string scope)
+    {
+        ClaimsPrincipal user = http.HttpContext?.User
+            ?? throw new InvalidOperationException("No authenticated caller.");
+        if (!ScopeChecks.HasScope(user, scope))
+        {
+            throw new InvalidOperationException(
+                $"This tool requires the '{scope}' scope; the caller's token does not carry it.");
+        }
+    }
+}
 
 /// <summary>The simplest possible tool: proves the round trip works.</summary>
 [McpServerToolType]
@@ -32,37 +56,82 @@ public sealed class TimeTools
     public static string GetCurrentUtcTime() => DateTimeOffset.UtcNow.ToString("O");
 }
 
-/// <summary>Read-only tools over the shared sample catalog.</summary>
+/// <summary>Read-only tools over the shared sample catalog (requires the read scope).</summary>
 [McpServerToolType]
-public sealed class CatalogTools
+public sealed class CatalogTools(ToolContext context)
 {
     [McpServerTool, Description("Searches the sample product catalog by name, category, or description text.")]
-    public static IEnumerable<CatalogItem> SearchCatalog(
-        [Description("Free-text query, e.g. 'kitchen' or 'lamp'.")] string query) =>
-        Catalog.Search(query);
+    public IEnumerable<CatalogItem> SearchCatalog(
+        [Description("Free-text query, e.g. 'kitchen' or 'lamp'.")] string query)
+    {
+        context.RequireScope(DemoScopes.Read);
+        return Catalog.Search(query);
+    }
 
     [McpServerTool, Description("Gets one catalog item by its numeric id.")]
-    public static CatalogItem? GetCatalogItem([Description("The catalog item id.")] int id) =>
-        Catalog.Find(id);
+    public CatalogItem? GetCatalogItem([Description("The catalog item id.")] int id)
+    {
+        context.RequireScope(DemoScopes.Read);
+        return Catalog.Find(id);
+    }
 }
 
 /// <summary>
-/// A tiny stateful write/read pair: notes live in server memory only and are
-/// shared by every connected caller. Shows how a tool can keep state, and why
-/// a real service would put a database and per-user scoping behind it instead.
+/// The caller's own notebook, scoped to the token's user and seeded on first
+/// use. list_notes needs the read scope; add_note needs the artifacts scope.
 /// </summary>
 [McpServerToolType]
-public sealed class NotesTools
+public sealed class NotesTools(ToolContext context, NotebookStore notebooks)
 {
-    private static readonly ConcurrentQueue<string> Notes = new();
-
-    [McpServerTool, Description("Adds a short note to the shared in-memory notebook and returns the total note count.")]
-    public static string AddNote([Description("The note text to store.")] string text)
+    [McpServerTool, Description("Adds a note to the caller's own notebook and returns the stored note.")]
+    public NoteView AddNote([Description("The note text to store.")] string text)
     {
-        Notes.Enqueue(text);
-        return $"Stored note #{Notes.Count}: {text}";
+        context.RequireScope(DemoScopes.Artifacts);
+        return notebooks.Add(context.User, text);
     }
 
-    [McpServerTool, Description("Lists every note currently in the shared in-memory notebook, oldest first.")]
-    public static IEnumerable<string> ListNotes() => Notes.ToArray();
+    [McpServerTool, Description("Lists the caller's own notebook notes, oldest first.")]
+    public IReadOnlyList<NoteView> ListNotes()
+    {
+        context.RequireScope(DemoScopes.Read);
+        return notebooks.List(context.User);
+    }
+}
+
+/// <summary>
+/// The caller's living artifact: one evolving document per user, seeded on
+/// first access. The same artifact is reachable over plain HTTP at
+/// /api/artifact, so an MCP append is visible to an HTTP read and vice versa.
+/// Reads need the read scope; writes need the artifacts scope.
+/// </summary>
+[McpServerToolType]
+public sealed class ArtifactTools(ToolContext context, ArtifactStore artifacts)
+{
+    [McpServerTool, Description("Gets the caller's living artifact: title, summary, status, and every appended entry.")]
+    public ArtifactView GetArtifact()
+    {
+        context.RequireScope(DemoScopes.Read);
+        return artifacts.Get(context.User);
+    }
+
+    [McpServerTool, Description("Appends an entry to the caller's living artifact and returns the updated artifact.")]
+    public ArtifactView AppendArtifactEntry([Description("The entry text to append.")] string text)
+    {
+        context.RequireScope(DemoScopes.Artifacts);
+        return artifacts.Append(context.User, text);
+    }
+
+    [McpServerTool, Description("Replaces the summary of the caller's living artifact and returns the updated artifact.")]
+    public ArtifactView SetArtifactSummary([Description("The new summary text.")] string summary)
+    {
+        context.RequireScope(DemoScopes.Artifacts);
+        return artifacts.SetSummary(context.User, summary);
+    }
+
+    [McpServerTool, Description("Sets the status of the caller's living artifact (e.g. draft, in-progress, done) and returns the updated artifact.")]
+    public ArtifactView SetArtifactStatus([Description("The new status.")] string status)
+    {
+        context.RequireScope(DemoScopes.Artifacts);
+        return artifacts.SetStatus(context.User, status);
+    }
 }

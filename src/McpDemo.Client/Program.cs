@@ -41,6 +41,11 @@ await CallAndPrint("add", new Dictionary<string, object?> { ["a"] = 19, ["b"] = 
 await CallAndPrint("search_catalog", new Dictionary<string, object?> { ["query"] = "kitchen" });
 await CallAndPrint("add_note", new Dictionary<string, object?> { ["text"] = "First note from the demo client" });
 await CallAndPrint("list_notes", new Dictionary<string, object?>());
+await CallAndPrint("get_artifact", new Dictionary<string, object?>());
+await CallAndPrint("append_artifact_entry", new Dictionary<string, object?> { ["text"] = "Entry appended by the demo client" });
+await CallAndPrint("set_artifact_summary", new Dictionary<string, object?> { ["summary"] = "Summary set by the demo client" });
+await CallAndPrint("set_artifact_status", new Dictionary<string, object?> { ["status"] = "verified" });
+await CallAndPrint("get_artifact", new Dictionary<string, object?>());
 
 async Task CallAndPrint(string toolName, Dictionary<string, object?> arguments)
 {
