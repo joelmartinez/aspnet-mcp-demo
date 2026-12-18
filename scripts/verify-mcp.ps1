@@ -202,8 +202,9 @@ try {
         'Required scopes: read and artifacts',
         'alice or bob (password: demo)',
         'ASPNET_MCP_DEMO_KEY=demo-key-change-me',
-        'opencode mcp list --standalone',
-        'opencode run --standalone',
+        'opencode serve --hostname 127.0.0.1 --port 0',
+        'opencode mcp list --server',
+        'opencode run --server',
         'Verify the connection by listing the server''s tools',
         'Expect exactly seven tools: get_case, search_case_timeline, search_knowledge_base, get_knowledge_article, append_finding, set_investigation_summary, and complete_investigation',
         'Work the assigned support case'
