@@ -46,7 +46,9 @@ From the repo root, with the .NET 10 SDK installed, start the server:
 dotnet run --project src/McpDemo.Server
 ```
 
-Open `http://localhost:5000/` and copy the landing page's agent prompt into your client. The repository includes [settings and instructions for Claude Code, Codex, Copilot CLI, VS Code, and the MCP Inspector](https://github.com/joelmartinez/aspnet-mcp-demo/tree/main/clients).
+Open the landing page at `http://localhost:5000/` and paste the **Copy this to your agent** block into your own agent. That one block gives it the MCP endpoint, the OAuth discovery URLs, the `read` and `artifacts` scopes, the demo logins, and the optional static bearer key. Your agent writes the configuration in whatever format its harness uses, then verifies the connection by listing all seven tools. If it uses OAuth, you sign in and approve the scopes in your browser.
+
+I tried this with OpenCode starting from an empty configuration. I gave it only the block from the landing page. It wrote its own configuration, connected on its own, and worked the support case through to completion.
 
 Run `pwsh -NoProfile -File scripts/verify-mcp.ps1` for the end-to-end check. The PowerShell script walks through OAuth login, consent, and the PKCE exchange, then drives the console verification harness. It checks that Bob cannot access Alice's case and that a token with only `read` can fetch the investigation but gets `403` when it tries to update it over HTTP.
 
