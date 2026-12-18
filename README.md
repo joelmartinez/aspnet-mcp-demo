@@ -18,7 +18,7 @@ For OAuth, connect without a bearer header to discover the server. Use a preconf
 
 For a headless client or one that requires registration, set `ASPNET_MCP_DEMO_KEY=demo-key-change-me` in the connecting process's environment for the local demo and have the harness send its value as an `Authorization: Bearer` credential. This grants both scopes as the separate `local-demo` identity. For a deployed server, use its key from `McpAuth:ApiKeys`, not the local demo credentials.
 
-In OpenCode v2 the agent creates a project-local remote server entry, disables OAuth for the static-key route, and disables code mode to expose the individual tools. The agent runs `opencode mcp list` in the connecting environment and retries if the service has not loaded the project yet. If the current session cannot see newly configured tools, it starts a fresh session in that project before listing the tools and running the case.
+In OpenCode v2 the agent creates a project-local remote server entry, disables OAuth for the static-key route, and disables code mode to expose the individual tools. The agent runs `opencode mcp list --standalone` in the connecting environment to avoid reusing a shared service. If the current session started without the key or cannot see newly configured tools, the agent starts a private session with `opencode run --standalone` in that project with the key set, then lists the tools and runs the case there.
 
 For manual debugging, launch [MCP Inspector](https://github.com/modelcontextprotocol/inspector) with `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the endpoint and static bearer key, connect, then select **Tools → List Tools**. Reconnect without the key to inspect the OAuth challenge.
 
