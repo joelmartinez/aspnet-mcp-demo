@@ -187,19 +187,31 @@ try {
         }
     }
     Assert-That ($ready -and -not $server.HasExited) 'Verification server did not become ready.'
-    $landing = Request '/'
-    Assert-That ($landing.Headers.'Content-Type'[0] -like 'text/html*' -and
-        $landing.Content.Contains("$base/mcp") -and $landing.Content.Contains('Copy this to your agent') -and
-        $landing.Content.Contains('complete_investigation')) 'The landing page did not serve its HTML agent instructions.'
-    Assert-That ($landing.Content.Contains('clients/opencode.json') -and
-        $landing.Content.Contains("Set its URL to $base/mcp") -and
-        $landing.Content.Contains('opencode mcp list') -and $landing.Content.Contains('oauth: false')) `
-        'The landing page did not serve the OpenCode v2 bearer-key setup instructions.'
-    Write-Host 'OK: anonymous health and HTML landing page.'
-
     $metadataPath = '/.well-known/oauth-protected-resource'
+    $authMetadataPath = '/.well-known/oauth-authorization-server'
+    $landing = Request '/'
+    $copyBlock = [regex]::Match($landing.Content, '(?s)<pre id="prompt">(?<prompt>.*?)</pre>')
+    Assert-That ($landing.Headers.'Content-Type'[0] -like 'text/html*' -and
+        $landing.Content.Contains('Copy this to your agent') -and $copyBlock.Success) 'The landing page did not serve its HTML copy block.'
+    $prompt = [Net.WebUtility]::HtmlDecode($copyBlock.Groups['prompt'].Value)
+    foreach ($required in @(
+        'Add this server to your own harness configuration in whatever format your harness uses',
+        "MCP endpoint (Streamable HTTP): $base/mcp",
+        "$base$metadataPath",
+        "$base$authMetadataPath",
+        'Required scopes: read and artifacts',
+        'alice or bob (password: demo)',
+        'ASPNET_MCP_DEMO_KEY=demo-key-change-me',
+        'Verify the connection by listing the server''s tools',
+        'Expect exactly seven tools: get_case, search_case_timeline, search_knowledge_base, get_knowledge_article, append_finding, set_investigation_summary, and complete_investigation',
+        'Work the assigned support case'
+    )) {
+        Assert-That ($prompt.Contains($required)) "The landing copy block is missing: $required"
+    }
+    Write-Host 'OK: anonymous health and self-configuration instructions in the landing copy block.'
+
     $resource = (Request $metadataPath).Content | ConvertFrom-Json
-    $auth = (Request '/.well-known/oauth-authorization-server').Content | ConvertFrom-Json
+    $auth = (Request $authMetadataPath).Content | ConvertFrom-Json
     Assert-That ($resource.resource -eq "$base/mcp" -and $resource.authorization_servers -contains $base -and
         $auth.issuer -eq $base -and $auth.authorization_endpoint -eq "$base/authorize" -and
         $auth.token_endpoint -eq "$base/token" -and $auth.code_challenge_methods_supported -contains 'S256') 'Invalid OAuth metadata.'

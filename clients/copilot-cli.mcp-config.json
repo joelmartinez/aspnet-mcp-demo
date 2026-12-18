@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "support-case-demo": {
-      "type": "http",
-      "url": "https://your-server.example/mcp",
-      "tools": ["*"]
-    }
-  }
-}

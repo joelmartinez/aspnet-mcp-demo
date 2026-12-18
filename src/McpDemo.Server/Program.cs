@@ -66,7 +66,7 @@ app.MapDemoOAuth();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/", (IOptions<DemoAuthOptions> auth) =>
-    Results.Content(LandingPage.Render($"{auth.Value.Issuer}/mcp"), "text/html; charset=utf-8"));
+    Results.Content(LandingPage.Render(auth.Value.Issuer), "text/html; charset=utf-8"));
 
 app.MapGet("/api/cases/{caseId}/investigation", (HttpContext ctx, CaseStore cases, string caseId) =>
         cases.Find(ScopeChecks.UserName(ctx.User), caseId) is { } supportCase

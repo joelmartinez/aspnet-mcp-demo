@@ -1,5 +1,0 @@
-# Merge into ~/.codex/config.toml, then run: codex mcp login support-case-demo
-[mcp_servers.support-case-demo]
-url = "https://your-server.example/mcp"
-# Optional static-key alternative: set ASPNET_MCP_DEMO_KEY to demo-key-change-me.
-# bearer_token_env_var = "ASPNET_MCP_DEMO_KEY"

@@ -8,37 +8,23 @@ This ASP.NET Core/.NET 10 demo serves a fictional support case over [Model Conte
 dotnet run --project src/McpDemo.Server
 ```
 
-On the machine running the server, open [the local landing page](http://localhost:5000/) and paste its **Copy this to your agent** block into your MCP-capable client. The local endpoint is `http://localhost:5000/mcp` (Streamable HTTP). Sign in as `alice` or `bob` with password `demo`, then approve the `read` and `artifacts` scopes.
+On the machine running the server, open [the local landing page](http://localhost:5000/) and paste its **Copy this to your agent** block into your MCP-capable client. The block tells the agent to add the server to its own harness configuration, preserving unrelated settings, then list the seven MCP tools and work the assigned case. No manual client setup is required before pasting it.
 
 ## Connect your client
 
-For a deployed server, open the landing page on your own host. Set `OAuth__Issuer` to that server's base URL (without a trailing slash). Replace `https://your-server.example/mcp` in the commands and client configuration examples below with your server's actual MCP endpoint, or with the local endpoint above if your client runs on the same machine as the server. Merge the relevant example into your client's existing configuration:
+The local Streamable HTTP endpoint is `http://localhost:5000/mcp`. OAuth discovery is at `http://localhost:5000/.well-known/oauth-protected-resource` and `http://localhost:5000/.well-known/oauth-authorization-server`. For a deployed server, set `OAuth__Issuer` to its public base URL (without a trailing slash), then paste the block from that server's landing page so the URLs match discovery.
 
-| Client | Setup |
-| --- | --- |
-| Claude Code | [Project `.mcp.json`](clients/claude-code.mcp.json), or `claude mcp add --transport http support-case-demo https://your-server.example/mcp`; authenticate from `/mcp`. |
-| Codex | [User `~/.codex/config.toml`](clients/codex.config.toml), or `codex mcp add support-case-demo --url https://your-server.example/mcp`; run `codex mcp login support-case-demo`. |
-| Copilot CLI | [User `~/.copilot/mcp-config.json`](clients/copilot-cli.mcp-config.json), or `copilot mcp add --transport http support-case-demo https://your-server.example/mcp`; run `/mcp auth support-case-demo` if prompted. |
-| OpenCode v2 | [Project `opencode.json`](clients/opencode.json); follow the static bearer setup below. |
-| VS Code | [Workspace `.vscode/mcp.json`](clients/vscode.mcp.json); start and authenticate the server from the MCP server list. |
-| MCP Inspector | [Connection and debugging instructions](clients/inspector.md). |
+For OAuth, connect without a bearer header to discover the server. Use a preconfigured public client ID if needed; the demo does not implement client registration or refresh tokens. Sign in as `alice` or `bob` with password `demo` and approve both `read` and `artifacts`.
 
-Except for OpenCode, these examples start without a bearer header so the client can discover OAuth. The demo accepts a public client ID but does not implement client registration or refresh tokens. If your client requires registration the demo does not advertise, use its preconfigured public-client option if available, or configure a static bearer key explicitly. For the other JSON examples add `"headers": {"Authorization": "Bearer demo-key-change-me"}` to the server entry; for Codex use the commented `bearer_token_env_var` setting. The default key gives both scopes as the separate `local-demo` identity, not as Alice or Bob. It is configured under `McpAuth:ApiKeys`; do not use the example credentials outside this local demo.
+For a headless client or one that requires registration, set `ASPNET_MCP_DEMO_KEY=demo-key-change-me` in the connecting process's environment for the local demo and have the harness send its value as an `Authorization: Bearer` credential. This grants both scopes as the separate `local-demo` identity. For a deployed server, use its key from `McpAuth:ApiKeys`, not the local demo credentials.
 
-### OpenCode v2
+In OpenCode v2 the agent creates a project-local remote server entry, disables OAuth for the static-key route, and disables code mode to expose the individual tools. The agent runs `opencode mcp list` in the connecting environment and retries if the service has not loaded the project yet. If the current session cannot see newly configured tools, it starts a fresh session in that project before listing the tools and running the case.
 
-Copy [`clients/opencode.json`](clients/opencode.json) to `opencode.json` in the directory where you will run OpenCode, or merge its `mcp.servers.support-case-demo` entry into your existing project config. The example uses `http://localhost:5000/mcp`; replace that URL if your server is elsewhere. In the shell that will launch OpenCode, set the bearer key and check the connection:
-
-```shell
-export ASPNET_MCP_DEMO_KEY=demo-key-change-me # local demo only
-opencode mcp list
-```
-
-If a fresh OpenCode service initially lists no MCP servers, run `opencode mcp list` again after it has loaded the project. Once `support-case-demo` is connected, paste the landing page's **Copy this to your agent** block into OpenCode. No browser sign-in is needed: the entry sets `oauth: false` to use the `Authorization` header instead of OAuth registration, which this demo does not advertise. It sets `codemode: false` so the investigation tools are exposed individually.
+For manual debugging, launch [MCP Inspector](https://github.com/modelcontextprotocol/inspector) with `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the endpoint and static bearer key, connect, then select **Tools → List Tools**. Reconnect without the key to inspect the OAuth challenge.
 
 ## Run the investigation
 
-List the tools, call `get_case` without arguments, and use the returned `case.id` in subsequent calls. Search the timeline and knowledge base, fetch a relevant article, and record a finding with its supporting evidence. Set the current assessment, complete the investigation, then call `get_case` again to see the finished file.
+Verify the connection by listing the tools and expecting exactly the seven below. Call `get_case` without arguments, and use the returned `case.id` in subsequent calls. Search the timeline and knowledge base, fetch a relevant article, and record a finding with its supporting evidence. Set the current assessment, complete the investigation, then call `get_case` again to see the finished file.
 
 | Tool | Scope | Purpose |
 | --- | --- | --- |
