@@ -33,9 +33,15 @@ internal static class LandingPage
           Then run codex mcp login support-case-demo.
         - Copilot CLI: copilot mcp add --transport http support-case-demo {{WebUtility.HtmlEncode(endpoint)}}
           Then use /mcp auth support-case-demo in the session if prompted.
-          In VS Code, add an HTTP server under "servers" in .vscode/mcp.json.
+        - OpenCode v2: copy clients/opencode.json from the demo repository into your
+          project as opencode.json, or merge its "mcp.servers.support-case-demo" entry.
+          Set its URL to {{WebUtility.HtmlEncode(endpoint)}}. Before starting OpenCode, run
+          export ASPNET_MCP_DEMO_KEY=demo-key-change-me (local demo only; otherwise use
+          your server's configured key). Run opencode mcp list to check that it is connected.
+          This example uses a static bearer key (oauth: false), so skip browser sign-in.
+        - VS Code: add an HTTP server under "servers" in .vscode/mcp.json.
 
-        Connect without a static header first. Follow OAuth discovery from the 401 challenge, then open the authorization URL your client generates. Ask me to sign in as alice or bob (password: demo) and approve read and artifacts. If this client requires OAuth registration that the demo does not advertise, report that and ask before using the optional demo bearer key instead.
+        For the other clients, connect without a static header first. Follow OAuth discovery from the 401 challenge, then open the authorization URL your client generates. Ask me to sign in as alice or bob (password: demo) and approve read and artifacts. If this client requires OAuth registration that the demo does not advertise, report that and ask before using the optional demo bearer key instead.
 
         List the server's tools. Call get_case without arguments to discover the assigned caseId and see its investigation. Search the case timeline and knowledge base, then fetch a relevant article. Use append_finding to record evidence, set_investigation_summary to write the current assessment, and complete_investigation to finish. Reread with get_case and report the case ID, supporting evidence, and final status. If it is already complete, report the existing file instead of trying to edit it.</pre>
         </main>

@@ -19,10 +19,22 @@ For a deployed server, open the landing page on your own host. Set `OAuth__Issue
 | Claude Code | [Project `.mcp.json`](clients/claude-code.mcp.json), or `claude mcp add --transport http support-case-demo https://your-server.example/mcp`; authenticate from `/mcp`. |
 | Codex | [User `~/.codex/config.toml`](clients/codex.config.toml), or `codex mcp add support-case-demo --url https://your-server.example/mcp`; run `codex mcp login support-case-demo`. |
 | Copilot CLI | [User `~/.copilot/mcp-config.json`](clients/copilot-cli.mcp-config.json), or `copilot mcp add --transport http support-case-demo https://your-server.example/mcp`; run `/mcp auth support-case-demo` if prompted. |
+| OpenCode v2 | [Project `opencode.json`](clients/opencode.json); follow the static bearer setup below. |
 | VS Code | [Workspace `.vscode/mcp.json`](clients/vscode.mcp.json); start and authenticate the server from the MCP server list. |
 | MCP Inspector | [Connection and debugging instructions](clients/inspector.md). |
 
-These examples start without a bearer header so the client can discover OAuth. The demo accepts a public client ID but does not implement client registration or refresh tokens. If your client requires registration the demo does not advertise, use its preconfigured public-client option if available, or configure a static bearer key explicitly. For JSON examples add `"headers": {"Authorization": "Bearer demo-key-change-me"}` to the server entry; for Codex use the commented `bearer_token_env_var` setting. The default key gives both scopes as the separate `local-demo` identity, not as Alice or Bob. It is configured under `McpAuth:ApiKeys`; do not use the example credentials outside this local demo.
+Except for OpenCode, these examples start without a bearer header so the client can discover OAuth. The demo accepts a public client ID but does not implement client registration or refresh tokens. If your client requires registration the demo does not advertise, use its preconfigured public-client option if available, or configure a static bearer key explicitly. For the other JSON examples add `"headers": {"Authorization": "Bearer demo-key-change-me"}` to the server entry; for Codex use the commented `bearer_token_env_var` setting. The default key gives both scopes as the separate `local-demo` identity, not as Alice or Bob. It is configured under `McpAuth:ApiKeys`; do not use the example credentials outside this local demo.
+
+### OpenCode v2
+
+Copy [`clients/opencode.json`](clients/opencode.json) to `opencode.json` in the directory where you will run OpenCode, or merge its `mcp.servers.support-case-demo` entry into your existing project config. The example uses `http://localhost:5000/mcp`; replace that URL if your server is elsewhere. In the shell that will launch OpenCode, set the bearer key and check the connection:
+
+```shell
+export ASPNET_MCP_DEMO_KEY=demo-key-change-me # local demo only
+opencode mcp list
+```
+
+If a fresh OpenCode service initially lists no MCP servers, run `opencode mcp list` again after it has loaded the project. Once `support-case-demo` is connected, paste the landing page's **Copy this to your agent** block into OpenCode. No browser sign-in is needed: the entry sets `oauth: false` to use the `Authorization` header instead of OAuth registration, which this demo does not advertise. It sets `codemode: false` so the investigation tools are exposed individually.
 
 ## Run the investigation
 

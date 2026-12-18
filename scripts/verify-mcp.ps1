@@ -191,6 +191,10 @@ try {
     Assert-That ($landing.Headers.'Content-Type'[0] -like 'text/html*' -and
         $landing.Content.Contains("$base/mcp") -and $landing.Content.Contains('Copy this to your agent') -and
         $landing.Content.Contains('complete_investigation')) 'The landing page did not serve its HTML agent instructions.'
+    Assert-That ($landing.Content.Contains('clients/opencode.json') -and
+        $landing.Content.Contains("Set its URL to $base/mcp") -and
+        $landing.Content.Contains('opencode mcp list') -and $landing.Content.Contains('oauth: false')) `
+        'The landing page did not serve the OpenCode v2 bearer-key setup instructions.'
     Write-Host 'OK: anonymous health and HTML landing page.'
 
     $metadataPath = '/.well-known/oauth-protected-resource'
