@@ -25,7 +25,7 @@ internal static class LandingPage
           <h2>Copy this to your agent</h2>
           <button type="button" id="copy">Copy prompt</button>
           <span id="feedback" role="status"></span>
-          <pre id="prompt">Add a Streamable HTTP MCP server named support-case-demo at {{WebUtility.HtmlEncode(endpoint)}} to your own client configuration. Merge it with existing settings; do not overwrite unrelated servers.
+          <pre id="prompt">Add a Streamable HTTP MCP server named support-case-demo at {{WebUtility.HtmlEncode(endpoint)}} to your own client configuration. If the client runs on a different machine, use the MCP endpoint on your own server's reachable host (for example, replace https://your-server.example/mcp with your deployed endpoint) in the commands below. Merge it with existing settings; do not overwrite unrelated servers.
 
         - Claude Code: claude mcp add --transport http support-case-demo {{WebUtility.HtmlEncode(endpoint)}}
           Then use /mcp in the session to authenticate.

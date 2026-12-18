@@ -2,21 +2,23 @@
 
 This ASP.NET Core/.NET 10 demo serves a fictional support case over [Model Context Protocol](https://modelcontextprotocol.io) (MCP) and exposes the same investigation file over HTTP. Each authenticated identity is seeded with one case, a timeline, and relevant knowledge articles. The file starts `open` and empty. The first finding or assessment moves it to `investigating`; completing it requires both and makes the file read-only. Data lives in memory and resets on restart.
 
-## Run and connect
+## Run locally
 
 ```shell
 dotnet run --project src/McpDemo.Server
 ```
 
-Open [the landing page](http://localhost:5000/) and paste its **Copy this to your agent** block into your MCP-capable client. The endpoint is `http://localhost:5000/mcp` (Streamable HTTP). Sign in as `alice` or `bob` with password `demo`, then approve the `read` and `artifacts` scopes. If you change the server URL, set `OAuth__Issuer` to the same base URL (without a trailing slash).
+On the machine running the server, open [the local landing page](http://localhost:5000/) and paste its **Copy this to your agent** block into your MCP-capable client. The local endpoint is `http://localhost:5000/mcp` (Streamable HTTP). Sign in as `alice` or `bob` with password `demo`, then approve the `read` and `artifacts` scopes.
 
-Merge the relevant example into your client's existing configuration:
+## Connect your client
+
+For a deployed server, open the landing page on your own host. Set `OAuth__Issuer` to that server's base URL (without a trailing slash). Replace `https://your-server.example/mcp` in the commands and client configuration examples below with your server's actual MCP endpoint, or with the local endpoint above if your client runs on the same machine as the server. Merge the relevant example into your client's existing configuration:
 
 | Client | Setup |
 | --- | --- |
-| Claude Code | [Project `.mcp.json`](clients/claude-code.mcp.json), or `claude mcp add --transport http support-case-demo http://localhost:5000/mcp`; authenticate from `/mcp`. |
-| Codex | [User `~/.codex/config.toml`](clients/codex.config.toml), or `codex mcp add support-case-demo --url http://localhost:5000/mcp`; run `codex mcp login support-case-demo`. |
-| Copilot CLI | [User `~/.copilot/mcp-config.json`](clients/copilot-cli.mcp-config.json), or `copilot mcp add --transport http support-case-demo http://localhost:5000/mcp`; run `/mcp auth support-case-demo` if prompted. |
+| Claude Code | [Project `.mcp.json`](clients/claude-code.mcp.json), or `claude mcp add --transport http support-case-demo https://your-server.example/mcp`; authenticate from `/mcp`. |
+| Codex | [User `~/.codex/config.toml`](clients/codex.config.toml), or `codex mcp add support-case-demo --url https://your-server.example/mcp`; run `codex mcp login support-case-demo`. |
+| Copilot CLI | [User `~/.copilot/mcp-config.json`](clients/copilot-cli.mcp-config.json), or `copilot mcp add --transport http support-case-demo https://your-server.example/mcp`; run `/mcp auth support-case-demo` if prompted. |
 | VS Code | [Workspace `.vscode/mcp.json`](clients/vscode.mcp.json); start and authenticate the server from the MCP server list. |
 | MCP Inspector | [Connection and debugging instructions](clients/inspector.md). |
 
@@ -36,11 +38,11 @@ List the tools, call `get_case` without arguments, and use the returned `case.id
 | `set_investigation_summary` | `artifacts` | Replaces the current assessment. |
 | `complete_investigation` | `artifacts` | Finalizes the file once it has a finding and an assessment. |
 
-With the same bearer credential, `GET /api/cases/{caseId}/investigation` (`read`) returns the investigation object from `get_case`. To see changes in the other direction, `POST /api/cases/{caseId}/investigation/findings` (`artifacts`) accepts `{"text":"..."}` and returns the updated file, immediately visible in MCP. Try the POST before completing; completed files reject writes. A case ID the caller does not own returns `404` over HTTP. For example, using the separate static-key case:
+With the same bearer credential, `GET /api/cases/{caseId}/investigation` (`read`) returns the investigation object from `get_case`. To see changes in the other direction, `POST /api/cases/{caseId}/investigation/findings` (`artifacts`) accepts `{"text":"..."}` and returns the updated file, immediately visible in MCP. Try the POST before completing; completed files reject writes. A case ID the caller does not own returns `404` over HTTP. For example, using the separate static-key case, replace `https://your-server.example` with your own server's base URL and set `ASPNET_MCP_DEMO_KEY` to the static key configured for that server:
 
 ```shell
-curl -H "Authorization: Bearer demo-key-change-me" \
-  http://localhost:5000/api/cases/CASE-1003/investigation
+curl -H "Authorization: Bearer $ASPNET_MCP_DEMO_KEY" \
+  https://your-server.example/api/cases/CASE-1003/investigation
 ```
 
 ## Authentication and verification

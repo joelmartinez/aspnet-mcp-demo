@@ -2,7 +2,7 @@
   "mcpServers": {
     "support-case-demo": {
       "type": "http",
-      "url": "http://localhost:5000/mcp"
+      "url": "https://your-server.example/mcp"
     }
   }
 }
